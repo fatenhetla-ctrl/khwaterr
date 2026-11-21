@@ -1,0 +1,61 @@
+import { supabase } from '../lib/supabase';
+
+export async function saveGeneratedContent(input: any, result: any) {
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError) throw authError;
+  if (!authData.user) throw new Error('سجّل الدخول أولاً لحفظ المحتوى.');
+
+  const { data, error } = await supabase
+    .from('generated_contents')
+    .insert({
+      user_id: authData.user.id,
+      business: input.business,
+      product: input.product,
+      audience: input.audience,
+      tone: input.tone || 'احترافي',
+      platform: input.platform,
+      posts: result.posts ?? [],
+      titles: result.titles ?? [],
+      video_ideas: result.videoIdeas ?? result.video_ideas ?? [],
+      customer_replies: result.customerReplies ?? result.customer_replies ?? [],
+      campaign_idea: result.campaignIdea ?? result.campaign_idea ?? '',
+      hooks: result.hooks ?? [],
+      video_ad: result.videoAd ?? result.video_ad ?? null,
+    })
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function getMyCampaigns() {
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError) throw authError;
+  if (!authData.user) throw new Error('سجّل الدخول لعرض أعمالك.');
+
+  const { data, error } = await supabase
+    .from('generated_contents')
+    .select('*')
+    .eq('user_id', authData.user.id)
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function getCampaign(id: string) {
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError) throw authError;
+  if (!authData.user) throw new Error('سجّل الدخول أولاً.');
+
+  const { data, error } = await supabase
+    .from('generated_contents')
+    .select('*')
+    .eq('id', id)
+    .eq('user_id', authData.user.id)
+    .single();
+
+  if (error) throw error;
+  return data;
+}
