@@ -59,3 +59,59 @@ export async function getCampaign(id: string) {
   if (error) throw error;
   return data;
 }
+
+
+export async function updateCampaignVideo(id: string, videoData: any) {
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError) throw authError;
+  if (!authData.user) throw new Error('سجّل الدخول أولاً.');
+
+  const { data: current, error: readError } = await supabase
+    .from('generated_contents')
+    .select('video_ad')
+    .eq('id', id)
+    .eq('user_id', authData.user.id)
+    .single();
+
+  if (readError) throw readError;
+
+  const currentVideoAd = current?.video_ad ?? {};
+  const nextVideoAd = {
+    ...(typeof currentVideoAd === 'object' && currentVideoAd ? currentVideoAd : { content: currentVideoAd }),
+    studio: {
+      ...((currentVideoAd as any)?.studio ?? {}),
+      video: videoData,
+    },
+  };
+
+  const { error } = await supabase
+    .from('generated_contents')
+    .update({ video_ad: nextVideoAd })
+    .eq('id', id)
+    .eq('user_id', authData.user.id);
+
+  if (error) throw error;
+}
+
+export async function saveCampaign(input: {
+  business: string;
+  product: string;
+  audience: string;
+  tone: string;
+  platform: string;
+  result: any;
+}) {
+  const result = input.result || {};
+
+  const videoAd = (result.videoAd || result.studio)
+    ? {
+        ...(result.videoAd || {}),
+        studio: result.studio || null,
+      }
+    : null;
+
+  return saveGeneratedContent(input, {
+    ...result,
+    videoAd,
+  });
+}

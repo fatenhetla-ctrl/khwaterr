@@ -5,12 +5,17 @@ import { useLocalSearchParams } from 'expo-router';
 import { Card, ErrorText, Heading, Muted, Screen } from '../../components/ui';
 import { getCampaign } from '../../services/savedContents';
 import { getStudioImageUrls } from '../../services/adStudioStorage';
+
+import VideoPreview from '../../components/VideoPreview';
 import { Colors } from '../../theme/colors';
 
 export default function WorkDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [item, setItem] = useState<any>(null);
   const [imageUrls, setImageUrls] = useState<string[]>([]);
+  const [videoSource, setVideoSource] = useState<any>(null);
+  const [videoLoading, setVideoLoading] = useState(false);
+  const [videoError, setVideoError] = useState('');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -18,6 +23,12 @@ export default function WorkDetailsScreen() {
 
     async function load() {
       if (!id) return;
+
+      setItem(null);
+      setImageUrls([]);
+      setVideoSource(null);
+      setVideoError('');
+      setError('');
 
       try {
         const campaign = await getCampaign(String(id));
@@ -29,8 +40,20 @@ export default function WorkDetailsScreen() {
         const paths = videoAd?.studio?.imagePaths;
 
         if (Array.isArray(paths) && paths.length) {
-          const urls = await getStudioImageUrls(paths);
-          if (active) setImageUrls(urls);
+          try {
+            const urls = await getStudioImageUrls(paths);
+            if (active) setImageUrls(urls);
+          } catch {
+            if (active) setImageUrls([]);
+          }
+        }
+
+        const savedVideo = videoAd?.studio?.video;
+        const videoUrl = savedVideo?.videoUrl;
+        const status = String(savedVideo?.status ?? '').toLowerCase();
+
+        if (status === 'completed' && videoUrl) {
+          if (active) setVideoSource({ uri: videoUrl });
         }
       } catch (e: any) {
         if (active) setError(e.message || 'تعذر تحميل العمل.');
@@ -38,7 +61,10 @@ export default function WorkDetailsScreen() {
     }
 
     load();
-    return () => { active = false; };
+
+    return () => {
+      active = false;
+    };
   }, [id]);
 
   function section(title: string, value: any) {
@@ -72,6 +98,8 @@ export default function WorkDetailsScreen() {
   const videoAd = item?.video_ad;
   const studio = videoAd?.studio;
   const adContent = videoAd?.content ?? videoAd;
+  const savedVideo = studio?.video;
+  const videoStatus = String(savedVideo?.status ?? '').toLowerCase();
 
   return (
     <Screen>
@@ -113,6 +141,26 @@ export default function WorkDetailsScreen() {
               </View>
             </Card>
           )}
+
+          {videoLoading && (
+            <Card>
+              <Muted>جارٍ استرجاع فيديو الإعلان...</Muted>
+            </Card>
+          )}
+
+          {videoStatus === 'processing' && (
+            <Card>
+              <Muted>فيديو الإعلان قيد المعالجة.</Muted>
+            </Card>
+          )}
+
+          {!!videoError && (
+            <Card>
+              <ErrorText>{videoError}</ErrorText>
+            </Card>
+          )}
+
+          {videoSource && <VideoPreview source={videoSource} />}
 
           {section('فكرة الحملة', item.campaign_idea)}
           {section('عبارات الجذب', item.hooks)}

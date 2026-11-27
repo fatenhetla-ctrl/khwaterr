@@ -42,3 +42,15 @@ example
 /ios
 /android
 .env
+
+# Local backup files - never commit
+*.backup
+*.backup.*
+*.bak
+*.bak-*
+*.old
+*.before-*
+*.backup-*
+
+# Supabase local temporary metadata
+supabase/.temp/
